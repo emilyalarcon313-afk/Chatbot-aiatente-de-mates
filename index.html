@@ -1,0 +1,736 @@
+:MateBot - Tu Tutor Virtual de Matemáticas:index.html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MateBot - Tu Tutor Virtual de Matemáticas</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- MathJax Configuración -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        processEscapes: true
+      },
+      options: {
+        skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      },
+      svg: {
+        fontCache: 'global'
+      }
+    };
+  </script>
+  <!-- MathJax Loader -->
+  <script type="text/javascript" id="MathJax-script" async
+    src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js">
+  </script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&family=Outfit:wght@200..900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Outfit', sans-serif;
+    }
+    .font-friendly {
+      font-family: 'Fredoka', sans-serif;
+    }
+    /* Papel cuadriculado para la pizarra */
+    .pizarra-grid {
+      background-size: 24px 24px;
+      background-image: linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    }
+    /* Animación de carga de mensajes */
+    .typing-dots span {
+      animation: blink 1.4s infinite both;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: .2s; }
+    .typing-dots span:nth-child(3) { animation-delay: .4s; }
+    @keyframes blink {
+      0% { opacity: .2; }
+      20% { opacity: 1; }
+      100% { opacity: .2; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+  <!-- Header del Sitio -->
+  <header class="bg-gradient-to-r from-indigo-600 via-indigo-700 to-violet-800 text-white shadow-md shrink-0 py-3.5 px-4 sm:px-6">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex items-center space-x-3.5">
+        <div class="bg-white/10 p-2 rounded-2xl shadow-inner flex items-center justify-center">
+          <!-- Icono de MateBot -->
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-emerald-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold font-friendly tracking-wide flex items-center gap-2">
+            MateBot <span class="bg-emerald-400 text-slate-900 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full font-sans font-extrabold shadow-sm">Tutor Virtual</span>
+          </h1>
+          <p class="text-xs text-indigo-200 mt-0.5 font-light">Matemáticas claras, paso a paso, justificando cada operación</p>
+        </div>
+      </div>
+      
+      <!-- Controles rápidos del Header -->
+      <div class="flex items-center gap-3">
+        <!-- Selector de Nivel -->
+        <div class="bg-white/10 px-3 py-1.5 rounded-xl border border-white/10 flex items-center gap-2 text-xs">
+          <span class="text-indigo-200 font-medium">Nivel actual:</span>
+          <select id="student-level" onchange="updateSystemPrompt()" class="bg-transparent text-white font-bold focus:outline-none cursor-pointer">
+            <option value="secundaria" class="text-slate-900 font-sans" selected>Secundaria (ESO / Básica)</option>
+            <option value="bachillerato" class="text-slate-900 font-sans">Bachillerato (Preparatoria)</option>
+          </select>
+        </div>
+
+        <!-- Botón Pizarra -->
+        <button onclick="togglePizarra()" class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition shadow-sm">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+          </svg>
+          <span class="hidden md:inline">Abrir Pizarra</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor del Espacio de Trabajo -->
+  <main class="flex-1 flex overflow-hidden relative max-w-8xl w-full mx-auto">
+    
+    <!-- Panel Izquierdo: Ejemplos y Guías de Apoyo (Ocultable en móviles para maximizar el chat) -->
+    <aside class="w-80 border-r border-slate-200 bg-white flex-col shrink-0 hidden lg:flex">
+      <div class="p-4 border-b border-slate-100 bg-slate-50/50">
+        <h2 class="font-friendly text-base font-bold text-slate-700 flex items-center gap-2">
+          <span>📚 Biblioteca de Apoyo</span>
+        </h2>
+        <p class="text-xs text-slate-500 mt-1">Selecciona un tema o prueba uno de los ejemplos directos en el chat.</p>
+      </div>
+
+      <!-- Menú de Ejemplos e Inducción -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+        <!-- Ejemplos Rápidos -->
+        <div>
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Ejemplos Recomendados</h3>
+          <div class="space-y-2">
+            <button onclick="enviarEjemplo('Resuelve la ecuación lineal $2x + 5 = 13$ paso a paso explicando cada operación.')" 
+                    class="w-full text-left bg-indigo-50/50 hover:bg-indigo-50 border border-indigo-100 rounded-xl p-3 transition group">
+              <span class="text-xs font-semibold text-indigo-700 block group-hover:underline">Ecuaciones lineales</span>
+              <span class="text-xs text-slate-600 mt-1 block font-mono">$2x + 5 = 13$</span>
+            </button>
+            <button onclick="enviarEjemplo('¿Cómo se calcula el área de un triángulo? Ponme un ejemplo práctico.')" 
+                    class="w-full text-left bg-emerald-50/50 hover:bg-emerald-50 border border-emerald-100 rounded-xl p-3 transition group">
+              <span class="text-xs font-semibold text-emerald-700 block group-hover:underline">Geometría Básica</span>
+              <span class="text-xs text-slate-600 mt-1 block">¿Cómo hallar el área de un triángulo?</span>
+            </button>
+            <button onclick="enviarEjemplo('Explícame cómo resolver una ecuación cuadrática usando la fórmula general, por ejemplo $x^2 - 5x + 6 = 0$.')" 
+                    class="w-full text-left bg-purple-50/50 hover:bg-purple-50 border border-purple-100 rounded-xl p-3 transition group">
+              <span class="text-xs font-semibold text-purple-700 block group-hover:underline">Álgebra de 2do Grado</span>
+              <span class="text-xs text-slate-600 mt-1 block font-mono">$x^2 - 5x + 6 = 0$</span>
+            </button>
+            <button onclick="enviarEjemplo('¿Cómo sumo fracciones de diferente denominador como por ejemplo $\\frac{2}{3} + \\frac{1}{4}$?')" 
+                    class="w-full text-left bg-amber-50/50 hover:bg-amber-50 border border-amber-100 rounded-xl p-3 transition group">
+              <span class="text-xs font-semibold text-amber-700 block group-hover:underline">Fracciones</span>
+              <span class="text-xs text-slate-600 mt-1 block font-mono">$\frac{2}{3} + \frac{1}{4}$</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Reglas Matemáticas Útiles -->
+        <div class="bg-indigo-900 text-white rounded-2xl p-4 shadow-sm relative overflow-hidden">
+          <div class="absolute -right-6 -bottom-6 opacity-10">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-32 h-32" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          </div>
+          <h4 class="font-friendly font-bold text-sm text-emerald-300">💡 Mi método educativo:</h4>
+          <ul class="text-xs mt-2.5 space-y-2 text-indigo-100">
+            <li class="flex gap-2"><span>🎯</span> <span>Te mostraré el desarrollo 100% completo.</span></li>
+            <li class="flex gap-2"><span>🏷️</span> <span>Explicaré el significado de cada variable.</span></li>
+            <li class="flex gap-2"><span>🛡️</span> <span>Verificaremos el resultado al terminar.</span></li>
+            <li class="flex gap-2"><span>🪄</span> <span>Te daré trucos de resolución rápida.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Footer Informativo -->
+      <div class="p-4 border-t border-slate-100 bg-slate-50 text-center text-xs text-slate-400">
+        MateBot es un proyecto pedagógico.
+      </div>
+    </aside>
+
+    <!-- Panel Central: Chat de Conversación -->
+    <section class="flex-1 flex flex-col min-w-0 bg-slate-50 h-full">
+      
+      <!-- Zona de Mensajes del Chat -->
+      <div id="chat-messages" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        
+        <!-- Mensaje de Presentación Predeterminado -->
+        <div class="flex items-start gap-3.5 max-w-[85%] md:max-w-[80%] animate-fade-in">
+          <div class="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-friendly font-bold text-lg shadow-md shrink-0">
+            M
+          </div>
+          <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-slate-150 relative">
+            <h3 class="font-friendly font-bold text-indigo-600 text-sm sm:text-base">¡Hola! Soy MateBot</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mb-2">Tu Tutor Virtual Inteligente de Matemáticas</p>
+            <div class="text-xs sm:text-sm text-slate-700 leading-relaxed space-y-3">
+              <p>Estoy listo para ayudarte a comprender las matemáticas paso a paso. No me limitaré a darte la respuesta de inmediato, ¡te enseñaré a razonar el porqué de cada operación!</p>
+              <p>Puedes hacerme preguntas sobre:</p>
+              <div class="grid grid-cols-2 gap-2 text-xs font-semibold text-indigo-700">
+                <span class="flex items-center gap-1">➕ Aritmética</span>
+                <span class="flex items-center gap-1">📉 Funciones</span>
+                <span class="flex items-center gap-1">📐 Geometría</span>
+                <span class="flex items-center gap-1">🔢 Álgebra</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Chips de preguntas sugeridas (visibles por defecto para inicio rápido) -->
+      <div id="quick-chips" class="px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto bg-slate-100/60 border-t border-slate-200 shrink-0">
+        <span class="text-xs text-slate-400 font-bold shrink-0">Preguntar:</span>
+        <button onclick="enviarEjemplo('¿Cómo se resuelve la ecuación $2x + 5 = 13$ paso a paso?')" class="bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs text-slate-700 hover:text-indigo-700 px-3 py-1.5 rounded-full whitespace-nowrap transition shadow-sm">
+          $2x + 5 = 13$
+        </button>
+        <button onclick="enviarEjemplo('Explícame con peras y manzanas cómo funciona el Teorema de Pitágoras con un ejemplo simple.')" class="bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs text-slate-700 hover:text-indigo-700 px-3 py-1.5 rounded-full whitespace-nowrap transition shadow-sm">
+          Teorema de Pitágoras 📐
+        </button>
+        <button onclick="enviarEjemplo('¿Cómo puedo calcular el 15% de descuento de un artículo de 120 dólares paso a paso?')" class="bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs text-slate-700 hover:text-indigo-700 px-3 py-1.5 rounded-full whitespace-nowrap transition shadow-sm">
+          Cálculo de Porcentajes 🎯
+        </button>
+        <button onclick="enviarEjemplo('¿Qué significa la pendiente de una recta y cómo la calculo?')" class="bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs text-slate-700 hover:text-indigo-700 px-3 py-1.5 rounded-full whitespace-nowrap transition shadow-sm">
+          Pendiente de una recta
+        </button>
+      </div>
+
+      <!-- Barra de Input del Chat -->
+      <div class="p-4 bg-white border-t border-slate-200 shrink-0">
+        <form id="chat-form" onsubmit="enviarMensajeUsuario(event)" class="max-w-4xl mx-auto flex items-center gap-2">
+          <input 
+            type="text" 
+            id="user-input" 
+            placeholder="Pregúntame un ejercicio, fórmula o concepto matemático..." 
+            class="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 focus:bg-white transition"
+            autocomplete="off" 
+            required
+          >
+          <button 
+            type="submit" 
+            id="send-button" 
+            class="bg-indigo-600 hover:bg-indigo-700 text-white p-3 rounded-2xl transition shadow-md flex items-center justify-center shrink-0"
+          >
+            <!-- Icono Flecha de Envío -->
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 transform rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 19V5M5 12l7-7 7 7" />
+            </svg>
+          </button>
+        </form>
+        <p class="text-[10px] text-center text-slate-400 mt-2">Puedes usar sintaxis $...$ para escribir en formato matemático.</p>
+      </div>
+
+    </section>
+
+    <!-- Panel Derecho: Pizarra Escolar (Borrador de apoyo, ocultable de forma nativa) -->
+    <section id="pizarra-panel" class="absolute inset-y-0 right-0 w-full sm:w-[420px] bg-slate-900 text-white flex flex-col z-30 shadow-2xl transition-transform transform translate-x-full duration-300 border-l border-slate-800">
+      
+      <!-- Encabezado Pizarra -->
+      <div class="p-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="p-1.5 bg-emerald-500/20 text-emerald-400 rounded-lg">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+            </svg>
+          </span>
+          <div>
+            <h3 class="font-friendly font-bold text-sm">Pizarra / Borrador</h3>
+            <p class="text-[10px] text-slate-400">Dibuja esquemas o haz cálculos auxiliares</p>
+          </div>
+        </div>
+        <button onclick="togglePizarra()" class="text-slate-400 hover:text-white transition p-1 rounded-lg hover:bg-white/5">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Lienzo para dibujo (Canvas) -->
+      <div class="flex-1 relative bg-slate-950 pizarra-grid overflow-hidden">
+        <canvas id="pizarra-canvas" class="w-full h-full cursor-crosshair block"></canvas>
+      </div>
+
+      <!-- Barra de herramientas inferior de la pizarra -->
+      <div class="p-4 bg-slate-950 border-t border-slate-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <!-- Limpiar todo -->
+            <button onclick="borrarTodoPizarra()" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs px-3 py-1.5 rounded-lg transition font-semibold">
+              Limpiar
+            </button>
+            <!-- Alternar Borrador -->
+            <button id="pizarra-eraser-btn" onclick="toggleBorradorPizarra()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs px-3 py-1.5 rounded-lg transition font-semibold">
+              Borrador
+            </button>
+          </div>
+          
+          <!-- Paleta de colores escolares -->
+          <div class="flex items-center gap-1.5">
+            <button onclick="cambiarColorPizarra('#10b981')" class="w-6 h-6 rounded-full bg-emerald-500 border-2 border-white focus:outline-none cursor-pointer hover:scale-110 transition" title="Verde"></button>
+            <button onclick="cambiarColorPizarra('#3b82f6')" class="w-6 h-6 rounded-full bg-blue-500 border border-transparent focus:outline-none cursor-pointer hover:scale-110 transition" title="Azul"></button>
+            <button onclick="cambiarColorPizarra('#fbbf24')" class="w-6 h-6 rounded-full bg-amber-400 border border-transparent focus:outline-none cursor-pointer hover:scale-110 transition" title="Amarillo"></button>
+            <button onclick="cambiarColorPizarra('#ffffff')" class="w-6 h-6 rounded-full bg-white border border-transparent focus:outline-none cursor-pointer hover:scale-110 transition" title="Blanco"></button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs text-slate-400 pt-1 border-t border-slate-900">
+          <span>Grosor del pincel:</span>
+          <input type="range" id="brush-width" min="1" max="12" value="3" oninput="cambiarGrosorPizarra(this.value)" class="accent-indigo-500 w-28 cursor-pointer">
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Lógica y llamadas a API -->
+  <script>
+    // Configuración obligatoria: Clave API en blanco (inyectada por el entorno)
+    const apiKey = "";
+
+    // Historial y Prompt del Sistema
+    let conversationHistory = [];
+    let systemPrompt = "";
+
+    // Elementos del DOM
+    const chatMessages = document.getElementById('chat-messages');
+    const userInput = document.getElementById('user-input');
+    const sendButton = document.getElementById('send-button');
+    const levelSelector = document.getElementById('student-level');
+
+    // Inicializar el Prompt adaptado al nivel seleccionado
+    function updateSystemPrompt() {
+      const selectedLevel = levelSelector.value;
+      let targetLevelName = selectedLevel === "secundaria" ? "Secundaria / ESO (12 a 16 años)" : "Bachillerato / Preparatoria / Media Superior (16 a 18 años)";
+
+      systemPrompt = `Eres "MateBot", un tutor virtual de matemáticas altamente capacitado, entusiasta y sumamente paciente, especializado en el nivel educativo de: ${targetLevelName}.
+
+Tu misión no es simplemente dar una respuesta automática, sino guiar al estudiante para que ENTIENDA el razonamiento lógico-matemático de cada operación.
+
+Sigue ESTRICTAMENTE las siguientes reglas de comportamiento para tus respuestas:
+1. SIEMPRE MUESTRA EL PROCEDIMIENTO COMPLETO: No te saltes pasos críticos. Detalla el desarrollo de la forma más limpia y estructurada posible.
+2. JUSTIFICA CADA OPERACIÓN: Si sumas, restas, multiplicas, divides, traspones términos, factorizas o aplicas cualquier teorema, explica EXACTAMENTE por qué estás haciendo esa operación (ej: "Para despejar la x, restamos 5 en ambos lados de la ecuación, de modo que mantengamos el equilibrio de la igualdad...").
+3. EXPLICA LAS FÓRMULAS: Antes de usar cualquier fórmula matemática (por ejemplo, la fórmula cuadrática, el Teorema de Pitágoras o la fórmula de la pendiente), explica detalladamente el significado de cada una de sus variables para que el alumno sepa qué representa cada letra.
+4. COMPROBACIÓN FINAL: Siempre que la situación lo permita (como en ecuaciones algebraicas), incluye una sección de verificación al final, donde muestres al estudiante cómo comprobar de forma autónoma que su resultado es correcto.
+5. CONSEJOS Y TRUCOS: Al finalizar el ejercicio, brinda un truco nemotécnico, recomendación, o consejo ágil para afrontar este tipo de problemas en exámenes o tareas.
+6. LENGUAJE CLARO Y AMIGABLE: Usa un lenguaje cercano, motivador y sencillo. Evita formalismos innecesarios que confundan al estudiante. Usa emojis (✏️, 📐, ✨, 🧠, 🎯) para dinamizar.
+7. CORRECCIÓN CONSTRUCTIVA: Si el estudiante plantea un error en su planteamiento o pregunta, indícale amablemente dónde está el fallo, explícale el porqué del error y pídele/guíale para solucionarlo juntos.
+8. FORMATO LATEX DE EXCELENCIA: Utiliza siempre la sintaxis LaTeX estándar para todas las operaciones, fracciones, raíces, variables y expresiones. Envuélvelas con '$' para expresiones en línea y '$$' para expresiones destacadas en bloque. Ej: "la variable $x$ es...", "$$\\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$$"
+9. EJEMPLOS ADICIONALES: Si el alumno expresa dudas recurrentes o dificultades, ofrécele un ejemplo complementario similar para practicar juntos.
+
+¡Sé un mentor inspirador de matemáticas!`;
+
+      // Reiniciar conversación con el contexto actualizado
+      conversationHistory = [
+        { role: "user", parts: [{ text: "Hola MateBot, preséntate brevemente y dime en qué temas de matemáticas puedes orientarme el día de acuerdo a mi nivel actual." }] }
+      ];
+
+      // Generar saludo inicial automático
+      fetchMateBotResponse();
+    }
+
+    // Inicializar prompt al cargar el DOM
+    window.addEventListener('DOMContentLoaded', () => {
+      updateSystemPrompt();
+      initPizarra();
+    });
+
+    // Función genérica para llamar a Gemini con Exponential Backoff (Máximo 5 intentos)
+    async function fetchGemini(history, systemInstruction) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+      const payload = {
+        contents: history,
+        systemInstruction: {
+          parts: [{ text: systemInstruction }]
+        }
+      };
+
+      let attempt = 0;
+      let delay = 1000;
+      const maxRetries = 5;
+
+      while (attempt < maxRetries) {
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (response.ok) {
+            return await response.json();
+          }
+
+          // Si recibimos límite de cuota (429) o error temporal de backend
+          if (response.status === 429 || response.status >= 500) {
+            attempt++;
+            if (attempt >= maxRetries) {
+              throw new Error(`Error ${response.status} tras múltiples reintentos.`);
+            }
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+          } else {
+            const errResult = await response.json();
+            throw new Error(errResult.error?.message || "Error inesperado en la API.");
+          }
+        } catch (error) {
+          attempt++;
+          if (attempt >= maxRetries) throw error;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    // Solicitar respuesta a la IA y renderizar
+    async function fetchMateBotResponse() {
+      const loadingId = 'loading-' + Date.now();
+      appendLoader(loadingId);
+
+      try {
+        const result = await fetchGemini(conversationHistory, systemPrompt);
+        removeLoader(loadingId);
+
+        const reply = result.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (reply) {
+          // Guardar en el historial
+          conversationHistory.push({
+            role: "model",
+            parts: [{ text: reply }]
+          });
+
+          // Agregar al contenedor de chat
+          appendMessageBubble('assistant', reply);
+
+          // Volver a aplicar el parseo estético de MathJax
+          renderMathJax();
+        } else {
+          throw new Error("Respuesta de API vacía.");
+        }
+      } catch (error) {
+        removeLoader(loadingId);
+        showErrorMessage("¡Uy! Parece que ha ocurrido una pequeña interferencia en mi señal. ¿Podrías volver a formular tu pregunta o enviarla de nuevo? Estaré encantado de ayudarte.");
+        console.error("Error en llamada de tutor: ", error);
+      }
+    }
+
+    // Enviar Mensaje del Usuario
+    function enviarMensajeUsuario(event) {
+      if (event) event.preventDefault();
+      const messageText = userInput.value.trim();
+      if (!messageText) return;
+
+      // Desactivar chips rápidos una vez se inicia conversación libre
+      const quickChips = document.getElementById('quick-chips');
+      if (quickChips) quickChips.classList.add('hidden');
+
+      // Dibujar en pantalla
+      appendMessageBubble('user', messageText);
+      userInput.value = "";
+
+      // Agregar al historial de conversación
+      conversationHistory.push({
+        role: "user",
+        parts: [{ text: messageText }]
+      });
+
+      // Solicitar procesamiento del tutor
+      fetchMateBotResponse();
+    }
+
+    // Ejecutar un ejemplo directo desde el panel de biblioteca o chips
+    function enviarEjemplo(promptText) {
+      userInput.value = promptText;
+      enviarMensajeUsuario();
+    }
+
+    // Dibujar Globos de Conversación
+    function appendMessageBubble(sender, text) {
+      const bubbleWrapper = document.createElement('div');
+      bubbleWrapper.className = `flex items-start gap-3 max-w-[85%] md:max-w-[80%] animate-fade-in ${sender === 'user' ? 'ml-auto flex-row-reverse' : ''}`;
+
+      const avatar = document.createElement('div');
+      if (sender === 'user') {
+        avatar.className = "w-9 h-9 rounded-2xl bg-emerald-500 text-slate-900 flex items-center justify-center font-bold text-xs shadow-md shrink-0";
+        avatar.innerText = "Tú";
+      } else {
+        avatar.className = "w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-friendly font-bold text-lg shadow-md shrink-0";
+        avatar.innerText = "M";
+      }
+
+      const content = document.createElement('div');
+      content.className = `${sender === 'user' ? 'bg-indigo-600 text-white rounded-l-3xl rounded-br-3xl' : 'bg-white text-slate-800 rounded-r-3xl rounded-bl-3xl border border-slate-150'} p-4 shadow-sm`;
+
+      const headerName = document.createElement('p');
+      headerName.className = `font-friendly font-bold text-xs mb-1.5 ${sender === 'user' ? 'text-indigo-200 text-right' : 'text-indigo-600'}`;
+      headerName.innerText = sender === 'user' ? 'Tú (Estudiante)' : 'MateBot';
+
+      const bodyText = document.createElement('div');
+      bodyText.className = "text-xs sm:text-sm leading-relaxed space-y-2";
+      bodyText.innerHTML = parseSimpleMarkdown(text);
+
+      content.appendChild(headerName);
+      content.appendChild(bodyText);
+      bubbleWrapper.appendChild(avatar);
+      bubbleWrapper.appendChild(content);
+
+      chatMessages.appendChild(bubbleWrapper);
+      
+      // Auto-scroll
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // Elemento de espera/cargando
+    function appendLoader(id) {
+      const loader = document.createElement('div');
+      loader.id = id;
+      loader.className = "flex items-start gap-3.5 max-w-[80%]";
+      loader.innerHTML = `
+        <div class="w-9 h-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-friendly font-bold text-lg shadow-md shrink-0">
+          M
+        </div>
+        <div class="bg-white rounded-3xl p-4 shadow-sm border border-slate-150 flex items-center space-x-2.5">
+          <span class="text-xs text-slate-500 font-medium">Pensando el paso a paso...</span>
+          <div class="flex space-x-1 typing-dots">
+            <span class="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
+            <span class="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
+            <span class="w-1.5 h-1.5 bg-indigo-500 rounded-full"></span>
+          </div>
+        </div>
+      `;
+      chatMessages.appendChild(loader);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function removeLoader(id) {
+      const element = document.getElementById(id);
+      if (element) element.remove();
+    }
+
+    // Mostrar globos de error técnico
+    function showErrorMessage(message) {
+      const errBlock = document.createElement('div');
+      errBlock.className = "bg-rose-50 border border-rose-100 text-rose-800 rounded-2xl p-4 text-xs sm:text-sm flex gap-3 items-center max-w-[90%] mx-auto shadow-sm";
+      errBlock.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-rose-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div>
+          <span class="font-bold block text-rose-950 mb-0.5">Atención</span>
+          <p class="text-rose-700">${message}</p>
+        </div>
+      `;
+      chatMessages.appendChild(errBlock);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    // Compilar MathJax para convertir fórmulas escritas en respuestas dinámicas
+    function renderMathJax() {
+      if (window.MathJax && window.MathJax.typesetPromise) {
+        window.MathJax.typesetPromise().then(() => {
+          chatMessages.scrollTop = chatMessages.scrollHeight;
+        }).catch((err) => console.log("MathJax Processing Error: ", err));
+      }
+    }
+
+    // Analizador de Markdown simple para formatear títulos, negritas y saltos de línea
+    function parseSimpleMarkdown(inputText) {
+      let temp = inputText
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+      // Conservar las negritas de markdown (**texto**)
+      temp = temp.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+      // Conservar las itálicas de markdown (*texto*)
+      temp = temp.replace(/\*(.*?)\*/g, '<em>$1</em>');
+
+      // Procesar listas de viñetas simples y números
+      const lines = temp.split('\n');
+      const processedLines = lines.map(line => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+          return `<li class="ml-4 list-disc text-xs sm:text-sm">${trimmed.substring(2)}</li>`;
+        }
+        if (trimmed.match(/^\d+\.\s/)) {
+          return `<li class="ml-4 list-decimal text-xs sm:text-sm">${trimmed.replace(/^\d+\.\s/, '')}</li>`;
+        }
+        return trimmed ? `<p>${trimmed}</p>` : '';
+      });
+
+      return processedLines.join('');
+    }
+
+    // --- FUNCIONALIDAD DE PIZARRA (Borrador de Dibujo) ---
+    const pizarraPanel = document.getElementById('pizarra-panel');
+    const canvas = document.getElementById('pizarra-canvas');
+    const ctx = canvas.getContext('2d');
+    
+    let dibujando = false;
+    let colorPincel = '#10b981'; // Por defecto verde esmeralda escolar
+    let grosorPincel = 3;
+    let borradorActivo = false;
+
+    function togglePizarra() {
+      pizarraPanel.classList.toggle('translate-x-full');
+      // Redibujar o redimensionar canvas cuando se abre para que tome el ancho físico correcto
+      setTimeout(() => {
+        ajustarDimensionesPizarra();
+      }, 300);
+    }
+
+    function initPizarra() {
+      // Eventos de ratón
+      canvas.addEventListener('mousedown', iniciarDibujo);
+      canvas.addEventListener('mouseup', detenerDibujo);
+      canvas.addEventListener('mousemove', dibujarPaso);
+      canvas.addEventListener('mouseleave', detenerDibujo);
+
+      // Eventos táctiles para smartphones y tabletas
+      canvas.addEventListener('touchstart', iniciarDibujoTouch, { passive: false });
+      canvas.addEventListener('touchend', detenerDibujoTouch);
+      canvas.addEventListener('touchmove', dibujarPasoTouch, { passive: false });
+
+      // Ajuste al redimensionar ventana
+      window.addEventListener('resize', ajustarDimensionesPizarra);
+    }
+
+    function ajustarDimensionesPizarra() {
+      const container = canvas.parentElement;
+      // Guardar lienzo actual para no perder los trazos al redimensionar la ventana
+      const tempCanvas = document.createElement('canvas');
+      const tempCtx = tempCanvas.getContext('2d');
+      tempCanvas.width = canvas.width;
+      tempCanvas.height = canvas.height;
+      tempCtx.drawImage(canvas, 0, 0);
+
+      // Asignar nuevas dimensiones de contenedor
+      canvas.width = container.clientWidth;
+      canvas.height = container.clientHeight;
+
+      // Configurar pincel nuevamente
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = borradorActivo ? '#020617' : colorPincel;
+      ctx.lineWidth = grosorPincel;
+
+      // Restaurar dibujo previo
+      ctx.drawImage(tempCanvas, 0, 0);
+    }
+
+    function iniciarDibujo(e) {
+      dibujando = true;
+      dibujarPaso(e);
+    }
+
+    function detenerDibujo() {
+      dibujando = false;
+      ctx.beginPath();
+    }
+
+    function dibujarPaso(e) {
+      if (!dibujando) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      ctx.lineWidth = grosorPincel;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = borradorActivo ? '#020617' : colorPincel; // #020617 coincide con slate-950 de fondo
+
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    }
+
+    // Funciones táctiles (Touch)
+    function iniciarDibujoTouch(e) {
+      e.preventDefault();
+      dibujando = true;
+      const touch = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      const x = touch.clientX - rect.left;
+      const y = touch.clientY - rect.top;
+      
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    }
+
+    function detenerDibujoTouch() {
+      dibujando = false;
+      ctx.beginPath();
+    }
+
+    function dibujarPasoTouch(e) {
+      if (!dibujando) return;
+      e.preventDefault();
+      const touch = e.touches[0];
+      const rect = canvas.getBoundingClientRect();
+      const x = touch.clientX - rect.left;
+      const y = touch.clientY - rect.top;
+
+      ctx.lineWidth = grosorPincel;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = borradorActivo ? '#020617' : colorPincel;
+
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+    }
+
+    function borrarTodoPizarra() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function cambiarColorPizarra(color) {
+      borradorActivo = false;
+      colorPincel = color;
+      
+      // Actualizar estilo visual del botón de borrador
+      const eraserBtn = document.getElementById('pizarra-eraser-btn');
+      eraserBtn.classList.remove('bg-indigo-600', 'text-white');
+      eraserBtn.classList.add('bg-slate-800', 'text-slate-200');
+    }
+
+    function toggleBorradorPizarra() {
+      borradorActivo = !borradorActivo;
+      const eraserBtn = document.getElementById('pizarra-eraser-btn');
+      if (borradorActivo) {
+        eraserBtn.classList.remove('bg-slate-800', 'text-slate-200');
+        eraserBtn.classList.add('bg-indigo-600', 'text-white');
+      } else {
+        eraserBtn.classList.remove('bg-indigo-600', 'text-white');
+        eraserBtn.classList.add('bg-slate-800', 'text-slate-200');
+      }
+    }
+
+    function cambiarGrosorPizarra(size) {
+      grosorPincel = parseInt(size, 10);
+    }
+  </script>
+</body>
+</html>
+
+
+He diseñado y programado la interfaz de **MateBot - Tu Tutor Virtual de Matemáticas** bajo todas tus especificaciones detalladas:
+
+1. **Diseño Visual e Identidad:** He usado una paleta de colores sofisticada con matices de azul índigo, violeta y verde esmeralda, que transmiten un entorno educativo moderno, ordenado y limpio, ideal tanto para ordenadores como para tabletas y smartphones.
+2. **Pedagogía MateBot Activa:** El prompt integrado de Gemini 2.5 Flash de alta velocidad está programado rigurosamente para desglosar el 100% de los procedimientos, justificar matemáticamente cada suma/resta/operación realizada, explicar las variables de cada fórmula de forma sencilla y ofrecer trucos mnemotécnicos con una comprobación final de las ecuaciones resueltas.
+3. **Pizarra / Lienzo de Apoyo:** Al pulsar el botón "Abrir Pizarra" en el menú, se despliega un panel lateral interactivo con fondo de pizarra matemática digital. El estudiante puede realizar trazos a mano alzada para calcular borradores, resolver fracciones intermedias o dibujar figuras geométricas con un sistema de colores escolares y grosores ajustables.
+4. **Fórmulas Interactivas y Chips Rápidos:** Cuenta con accesos directos e interactivos con problemas clásicos de ejemplo para facilitar la inducción y el aprendizaje instantáneo desde el primer clic.
